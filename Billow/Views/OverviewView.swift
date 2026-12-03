@@ -25,8 +25,14 @@ struct OverviewView: View {
                     SectionCard(title: "Daily spending") {
                         DailyChart(charges: charges)
                     }
-                    categories(thisMonth)
-                    cards(thisMonth)
+                    SectionCard(title: "Monthly spending", subtitle: "last 6 months") {
+                        MonthlyChart(months: Months.totals(charges, count: 6))
+                        NavigationLink("See all months") { MonthsView() }
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    CategoryBreakdown(charges: thisMonth, subtitle: "this month")
+                    CardBreakdown(charges: thisMonth, subtitle: "this month")
                     recent(charges)
                 }
                 footer
@@ -88,65 +94,6 @@ struct OverviewView: View {
             StatTile(label: "Today", cents: today,
                      hint: "\(todayCount) \(todayCount == 1 ? "purchase" : "purchases")")
             StatTile(label: "Last 7 days", cents: week, hint: "\(Money.short(week / 7))/day")
-        }
-    }
-
-    private func categories(_ thisMonth: [Charge]) -> some View {
-        var sums: [SpendCategory: Int] = [:]
-        for charge in thisMonth where charge.isSpending {
-            sums[charge.category, default: 0] += charge.amountCents
-        }
-        let rows = sums.filter { $0.value > 0 }.sorted { $0.value > $1.value }
-        let total = max(1, rows.reduce(0) { $0 + $1.value })
-        let largest = max(1, rows.first?.value ?? 1)
-        return Group {
-          if !rows.isEmpty {
-            SectionCard(title: "Categories", subtitle: "this month") {
-                VStack(spacing: 12) {
-                    ForEach(rows, id: \.key) { row in
-                        NavigationLink {
-                            ActivityView(category: row.key)
-                        } label: {
-                            CategoryRow(category: row.key, cents: row.value,
-                                        fraction: Double(row.value) / Double(largest),
-                                        share: Double(row.value) / Double(total))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-          }
-        }
-    }
-
-    private func cards(_ thisMonth: [Charge]) -> some View {
-        var sums: [String: Int] = [:]
-        for charge in thisMonth where charge.isSpending {
-            sums[charge.cardName, default: 0] += charge.amountCents
-        }
-        let rows = sums.sorted { $0.value > $1.value }
-        return Group {
-          if rows.count > 1 {
-            SectionCard(title: "Cards", subtitle: "this month") {
-                VStack(spacing: 10) {
-                    ForEach(rows, id: \.key) { row in
-                        NavigationLink {
-                            ActivityView(card: row.key)
-                        } label: {
-                            HStack {
-                                Image(systemName: "creditcard").foregroundStyle(.secondary)
-                                Text(row.key).font(.subheadline).lineLimit(1)
-                                Spacer()
-                                Text(Money.short(row.value)).font(.subheadline.weight(.semibold)).monospacedDigit()
-                                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-          }
         }
     }
 

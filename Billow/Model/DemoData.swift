@@ -54,7 +54,7 @@ enum DemoData {
                           merchant: merchant, category: category, source: "demo")
         }
 
-        for offset in stride(from: 59, through: 0, by: -1) {
+        for offset in stride(from: 182, through: 0, by: -1) {   // ~6 months, for the monthly chart
             guard let day = calendar.date(byAdding: .day, value: -offset, to: Day.start(.now)) else { continue }
             let dom = calendar.component(.day, from: day)
             for (name, cents, billingDay) in subscriptions where billingDay == dom {

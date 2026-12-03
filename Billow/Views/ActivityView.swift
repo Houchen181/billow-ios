@@ -12,14 +12,25 @@ struct ActivityView: View {
     @State private var category: SpendCategory?
     @State private var card: String?
     @State private var selected: Charge?
+    /// Fixed by the screen that opened Activity (e.g. a month's detail).
+    private let month: Date?
 
-    init(category: SpendCategory? = nil, card: String? = nil) {
+    init(category: SpendCategory? = nil, card: String? = nil, month: Date? = nil) {
         _category = State(initialValue: category)
         _card = State(initialValue: card)
+        self.month = month
     }
 
     private var visible: [Charge] {
-        visibleCharges(allCharges, accounts: accounts, banks: banks)
+        let charges = visibleCharges(allCharges, accounts: accounts, banks: banks)
+        guard let month else { return charges }
+        return charges.filter { Calendar.current.isDate($0.date, equalTo: month, toGranularity: .month) }
+    }
+
+    private var titleText: String {
+        let base = category?.title ?? card ?? (month == nil ? "Activity" : "Charges")
+        guard let month else { return base }
+        return "\(base) · \(month.formatted(.dateTime.month(.abbreviated).year()))"
     }
 
     private var filtered: [Charge] {
@@ -60,7 +71,7 @@ struct ActivityView: View {
                 ContentUnavailableView.search(text: search)
             }
         }
-        .navigationTitle(category?.title ?? card ?? "Activity")
+        .navigationTitle(titleText)
         .searchable(text: $search, prompt: "Merchant, card or note")
         .refreshable { await sync.syncAll(context: context, refresh: true) }
         .toolbar {

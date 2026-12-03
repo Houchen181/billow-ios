@@ -43,6 +43,12 @@ enum LaunchOptions {
         guard let i = arguments.firstIndex(of: "-ui-tab"), i + 1 < arguments.count else { return .overview }
         return AppTab(rawValue: arguments[i + 1]) ?? .overview
     }
+
+    /// `-ui-route months|month` opens the Overview tab on a monthly screen.
+    static var route: String? {
+        guard let i = arguments.firstIndex(of: "-ui-route"), i + 1 < arguments.count else { return nil }
+        return arguments[i + 1]
+    }
 #else
     static let demo = false
     static let tab = AppTab.overview
@@ -60,7 +66,7 @@ struct RootView: View {
     var body: some View {
         @Bindable var link = link
         TabView(selection: $tab) {
-            NavigationStack { OverviewView() }
+            NavigationStack { OverviewRoot() }
                 .tabItem { Label("Overview", systemImage: "chart.bar.fill") }
                 .tag(AppTab.overview)
             NavigationStack { ActivityView() }
@@ -91,6 +97,25 @@ struct RootView: View {
         }
         // Plaid's OAuth redirect (universal link) returns here; LinkKit resumes on its own.
         .onOpenURL { _ in }
+    }
+}
+
+/// The Overview tab's root. Debug builds can open straight onto a monthly
+/// screen for CI screenshots; App Store builds always show Overview.
+struct OverviewRoot: View {
+    var body: some View {
+#if DEBUG
+        switch LaunchOptions.route {
+        case "months":
+            MonthsView()
+        case "month":
+            MonthDetailView(month: Calendar.current.date(byAdding: .month, value: -1, to: .now) ?? .now)
+        default:
+            OverviewView()
+        }
+#else
+        OverviewView()
+#endif
     }
 }
 

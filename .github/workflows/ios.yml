@@ -104,6 +104,12 @@ jobs:
               sleep 7
               xcrun simctl io "$DEVICE" screenshot "shots/$mode-$tab.png"
             done
+            for route in months month; do   # monthly history screens
+              xcrun simctl terminate "$DEVICE" "$BUNDLE_ID" 2>/dev/null || true
+              xcrun simctl launch "$DEVICE" "$BUNDLE_ID" -ui-demo -ui-tab overview -ui-route "$route"
+              sleep 7
+              xcrun simctl io "$DEVICE" screenshot "shots/$mode-$route.png"
+            done
           done
       - uses: actions/upload-artifact@v4
         with:

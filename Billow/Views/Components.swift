@@ -150,13 +150,17 @@ struct DayTotal: Identifiable {
     var id: Date { date }
 }
 
-/// Last-30-days bars. Drag or tap to inspect a day; the header shows its total.
+/// Daily bars ending on `lastDay` (default: the last 30 days). Drag or tap to
+/// inspect a day; the header shows its total.
 struct DailyChart: View {
     let charges: [Charge]
+    var lastDay: Date = .now
+    var dayCount: Int = 30
+    var title: String = "Last 30 days"
     @State private var selection: Date?
 
     private var days: [DayTotal] {
-        let today = Day.start(.now)
+        let end = Day.start(lastDay)
         var cents: [Date: Int] = [:]
         var counts: [Date: Int] = [:]
         for charge in charges where charge.isSpending {
@@ -164,16 +168,19 @@ struct DailyChart: View {
             cents[key, default: 0] += charge.amountCents
             counts[key, default: 0] += 1
         }
-        return (0..<30).reversed().compactMap { offset in
-            Calendar.current.date(byAdding: .day, value: -offset, to: today).map {
+        return (0..<max(1, dayCount)).reversed().compactMap { offset in
+            Calendar.current.date(byAdding: .day, value: -offset, to: end).map {
                 DayTotal(date: $0, cents: max(0, cents[$0] ?? 0), count: counts[$0] ?? 0)
             }
         }
     }
 
+    /// Weekly ticks that stop short of the right edge, so no label is clipped.
     private var weeklyTicks: [Date] {
-        let today = Day.start(.now)
-        return [28, 21, 14, 7].compactMap { Calendar.current.date(byAdding: .day, value: -$0, to: today) }
+        let end = Day.start(lastDay)
+        let offsets = Array(stride(from: 7, to: dayCount, by: 7)).reversed()
+        let ticks = offsets.compactMap { Calendar.current.date(byAdding: .day, value: -$0, to: end) }
+        return ticks.isEmpty ? days.prefix(1).map(\.date) : ticks
     }
 
     var body: some View {
@@ -184,7 +191,7 @@ struct DailyChart: View {
                 if let selected {
                     Text("\(Day.label(selected.date)) · \(Money.string(selected.cents)) · \(selected.count) \(selected.count == 1 ? "purchase" : "purchases")")
                 } else {
-                    Text("Last 30 days · \(Money.short(data.reduce(0) { $0 + $1.cents })) · tap a bar")
+                    Text("\(title) · \(Money.short(data.reduce(0) { $0 + $1.cents })) · tap a bar")
                 }
             }
             .font(.caption)
@@ -201,7 +208,6 @@ struct DailyChart: View {
             }
             .chartXSelection(value: $selection)
             .chartXAxis {
-                // Weekly ticks that stop short of the right edge, so no label is clipped.
                 AxisMarks(values: weeklyTicks) { _ in
                     AxisValueLabel(format: .dateTime.month(.abbreviated).day())
                 }
@@ -217,7 +223,7 @@ struct DailyChart: View {
                 }
             }
             .frame(height: 170)
-            .accessibilityLabel("Daily spending for the last 30 days")
+            .accessibilityLabel("Daily spending, \(title)")
         }
     }
 }
