@@ -26,7 +26,8 @@ struct OverviewView: View {
                         DailyChart(charges: charges)
                     }
                     SectionCard(title: "Monthly spending", subtitle: "last 6 months") {
-                        MonthlyChart(months: Months.totals(charges, count: 6))
+                        MonthlyChart(months: Months.totals(charges, count: 6),
+                                     average: Months.recentAverage(charges))
                         NavigationLink("See all months") { MonthsView() }
                             .font(.subheadline.weight(.semibold))
                             .frame(maxWidth: .infinity, alignment: .leading)

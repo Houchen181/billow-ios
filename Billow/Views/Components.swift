@@ -91,7 +91,8 @@ struct ChargeRow: View {
                     // Category and tags keep their width; the card name truncates first.
                     Text(charge.category.title).lineLimit(1).fixedSize()
                     Text("·")
-                    Text(charge.cardName).lineLimit(1).layoutPriority(-1)
+                    // Middle truncation keeps the last four digits: "American…•1001".
+                    Text(charge.cardName).lineLimit(1).truncationMode(.middle).layoutPriority(-1)
                     if charge.pending { Text("· Pending").fixedSize() }
                     if charge.source == "demo" { Text("· Demo").fixedSize() }
                     if charge.source == "tap" {
@@ -157,6 +158,8 @@ struct DailyChart: View {
     var lastDay: Date = .now
     var dayCount: Int = 30
     var title: String = "Last 30 days"
+    /// Label the 1st, 8th, 15th… (a calendar month) instead of counting back from `lastDay`.
+    var ticksFromFirstDay = false
     @State private var selection: Date?
 
     private var days: [DayTotal] {
@@ -177,9 +180,20 @@ struct DailyChart: View {
 
     /// Weekly ticks that stop short of the right edge, so no label is clipped.
     private var weeklyTicks: [Date] {
+        let calendar = Calendar.current
         let end = Day.start(lastDay)
-        let offsets = Array(stride(from: 7, to: dayCount, by: 7)).reversed()
-        let ticks = offsets.compactMap { Calendar.current.date(byAdding: .day, value: -$0, to: end) }
+        let ticks: [Date]
+        if ticksFromFirstDay {
+            let first = calendar.date(byAdding: .day, value: -(dayCount - 1), to: end) ?? end
+            // A label such as "Nov 22" spans about 15% of the chart's days.
+            let room = max(1, Int((Double(dayCount) * 0.15).rounded(.up)))
+            ticks = stride(from: 0, through: dayCount - room, by: 7).compactMap {
+                calendar.date(byAdding: .day, value: $0, to: first)
+            }
+        } else {
+            let offsets = Array(stride(from: 7, to: dayCount, by: 7)).reversed()
+            ticks = offsets.compactMap { calendar.date(byAdding: .day, value: -$0, to: end) }
+        }
         return ticks.isEmpty ? days.prefix(1).map(\.date) : ticks
     }
 

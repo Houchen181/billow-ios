@@ -35,6 +35,19 @@ enum Months {
         }
     }
 
+    /// Average of the completed months that have spending. The current month is
+    /// left out because it isn't over yet.
+    static func average(_ months: [MonthTotal]) -> Int {
+        let current = start(of: .now)
+        let done = months.filter { $0.month < current && $0.cents > 0 }
+        return done.isEmpty ? 0 : done.reduce(0) { $0 + $1.cents } / done.count
+    }
+
+    /// The monthly average every screen shows: the last 12 months.
+    static func recentAverage(_ charges: [Charge]) -> Int {
+        average(totals(charges, count: 12))
+    }
+
     /// Number of months from the oldest charge through this month (capped).
     static func historyCount(_ charges: [Charge], limit: Int = 24) -> Int {
         guard let oldest = charges.map(\.date).min() else { return 1 }
@@ -43,23 +56,21 @@ enum Months {
     }
 }
 
-/// One bar per month. The current month is drawn lighter because it isn't
-/// over yet; the dashed line is the average of the completed months.
+/// One bar per month. The current month is drawn faded because it isn't
+/// over yet; the dashed line is the monthly average.
 struct MonthlyChart: View {
     let months: [MonthTotal]
+    /// Pass `Months.recentAverage` so every screen shows the same average;
+    /// defaults to the completed months on the chart.
+    var average: Int?
     @State private var selection: Date?
-
-    private var average: Int {
-        let done = months.dropLast().filter { $0.cents > 0 }
-        return done.isEmpty ? 0 : done.reduce(0) { $0 + $1.cents } / done.count
-    }
 
     var body: some View {
         let current = months.last?.month
         let selected = selection.flatMap { s in
             months.first { Calendar.current.isDate($0.month, equalTo: s, toGranularity: .month) }
         }
-        let avg = average
+        let avg = average ?? Months.average(months)
         // "Jun Jul" until it gets crowded; single letters ("J J") only beyond 8 months.
         let monthFormat: Date.FormatStyle = months.count > 8
             ? .dateTime.month(.narrow) : .dateTime.month(.abbreviated)
@@ -114,7 +125,8 @@ struct MonthlyChart: View {
             .frame(height: 170)
             .accessibilityLabel("Spending per month")
 
-            Text("Lighter bar: this month so far\(avg > 0 ? " · dashed line: monthly average" : "")")
+            // "Faded", not "lighter": in dark mode the bar looks darker.
+            Text("Faded bar: this month so far\(avg > 0 ? " · dashed line: monthly average" : "")")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }
@@ -122,7 +134,7 @@ struct MonthlyChart: View {
 
     private func barOpacity(_ m: MonthTotal, selected: MonthTotal?, current: Date?) -> Double {
         if let selected { return selected.month == m.month ? 1 : 0.35 }
-        return m.month == current ? 0.6 : 1   // lighter, but still visible on dark cards
+        return m.month == current ? 0.6 : 1   // faded, but still visible on dark cards
     }
 }
 
@@ -137,7 +149,7 @@ struct MonthsView: View {
         let months = Months.totals(charges, count: Months.historyCount(charges))
         List {
             Section {
-                MonthlyChart(months: Array(months.suffix(12)))
+                MonthlyChart(months: Array(months.suffix(12)), average: Months.recentAverage(charges))
                     .padding(.vertical, 6)
             }
             Section("By month") {
@@ -246,7 +258,8 @@ struct MonthDetailView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 SectionCard(title: "Daily spending") {
-                    DailyChart(charges: inMonth, lastDay: lastDay, dayCount: dayCount, title: subtitle)
+                    DailyChart(charges: inMonth, lastDay: lastDay, dayCount: dayCount, title: subtitle,
+                               ticksFromFirstDay: true)
                 }
                 CategoryBreakdown(charges: inMonth, subtitle: subtitle, month: month)
                 CardBreakdown(charges: inMonth, subtitle: subtitle, month: month)
