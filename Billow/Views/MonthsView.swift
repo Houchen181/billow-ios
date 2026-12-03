@@ -62,6 +62,9 @@ struct MonthlyChart: View {
         let avg = average
         let monthFormat: Date.FormatStyle = months.count > 6
             ? .dateTime.month(.narrow) : .dateTime.month(.abbreviated)
+        // Mid-month ticks put each label under its bar. (Centered labels need a
+        // following tick, so the newest month's label would go missing.)
+        let ticks = months.compactMap { Calendar.current.date(byAdding: .day, value: 14, to: $0.month) }
         VStack(alignment: .leading, spacing: 10) {
             Group {
                 if let selected {
@@ -93,8 +96,8 @@ struct MonthlyChart: View {
             }
             .chartXSelection(value: $selection)
             .chartXAxis {
-                AxisMarks(values: months.map(\.month)) { _ in
-                    AxisValueLabel(format: monthFormat, centered: true)
+                AxisMarks(values: ticks) { _ in
+                    AxisValueLabel(format: monthFormat)
                 }
             }
             .chartYAxis {
@@ -171,8 +174,7 @@ struct MonthRow: View {
                 if let previous, previous.cents > 0, !isCurrent {
                     let delta = month.cents - previous.cents
                     let percent = Int((Double(delta) / Double(previous.cents) * 100).rounded())
-                    Label("\(percent > 0 ? "+" : "")\(percent)% vs \(previous.month.formatted(.dateTime.month(.abbreviated)))",
-                          systemImage: delta > 0 ? "arrow.up.right" : "arrow.down.right")
+                    Text("\(Image(systemName: delta > 0 ? "arrow.up.right" : "arrow.down.right")) \(percent > 0 ? "+" : "")\(percent)% vs \(previous.month.formatted(.dateTime.month(.abbreviated)))")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
