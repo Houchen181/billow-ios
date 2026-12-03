@@ -60,6 +60,12 @@ struct OverviewView: View {
         let lastSoFar = spendingTotal(all.filter { $0.date >= lastStart && $0.date <= lastCutoff })
         let delta = spent - lastSoFar
 
+        let paceLabel: Label<Text, Image>? = pace.map { Label("On pace for \(Money.short($0))", systemImage: "speedometer") }
+        let deltaLabel: Label<Text, Image>? = lastSoFar > 0
+            ? Label("\(Money.short(abs(delta))) \(delta > 0 ? "more" : "less") than last month",
+                    systemImage: delta > 0 ? "arrow.up.right" : "arrow.down.right")
+            : nil
+
         return VStack(alignment: .leading, spacing: 6) {
             Text(Date.now.formatted(.dateTime.month(.wide)))
                 .font(.subheadline.weight(.semibold))
@@ -68,14 +74,10 @@ struct OverviewView: View {
                 .font(.system(size: 44, weight: .bold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-            HStack(spacing: 12) {
-                if let pace {
-                    Label("On pace for \(Money.short(pace))", systemImage: "speedometer")
-                }
-                if lastSoFar > 0 {
-                    Label("\(Money.short(abs(delta))) \(delta > 0 ? "more" : "less") than last month",
-                          systemImage: delta > 0 ? "arrow.up.right" : "arrow.down.right")
-                }
+            // One line when it fits; stacked on smaller phones instead of truncating.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) { paceLabel; deltaLabel }
+                VStack(alignment: .leading, spacing: 4) { paceLabel; deltaLabel }
             }
             .font(.caption)
             .foregroundStyle(.secondary)

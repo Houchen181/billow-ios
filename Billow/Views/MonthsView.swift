@@ -60,7 +60,8 @@ struct MonthlyChart: View {
             months.first { Calendar.current.isDate($0.month, equalTo: s, toGranularity: .month) }
         }
         let avg = average
-        let monthFormat: Date.FormatStyle = months.count > 6
+        // "Jun Jul" until it gets crowded; single letters ("J J") only beyond 8 months.
+        let monthFormat: Date.FormatStyle = months.count > 8
             ? .dateTime.month(.narrow) : .dateTime.month(.abbreviated)
         // Mid-month ticks put each label under its bar. (Centered labels need a
         // following tick, so the newest month's label would go missing.)
@@ -121,7 +122,7 @@ struct MonthlyChart: View {
 
     private func barOpacity(_ m: MonthTotal, selected: MonthTotal?, current: Date?) -> Double {
         if let selected { return selected.month == m.month ? 1 : 0.35 }
-        return m.month == current ? 0.5 : 1
+        return m.month == current ? 0.6 : 1   // lighter, but still visible on dark cards
     }
 }
 
@@ -224,13 +225,19 @@ struct MonthDetailView: View {
                         .font(.system(size: 40, weight: .bold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
-                    HStack(spacing: 12) {
-                        Label("\(purchases) \(purchases == 1 ? "purchase" : "purchases")", systemImage: "creditcard")
-                        Label("\(Money.short(total / max(1, dayCount)))/day", systemImage: "calendar")
-                        if previousTotal > 0 && !isCurrent {
-                            let delta = total - previousTotal
-                            Label("\(Money.short(abs(delta))) \(delta > 0 ? "more" : "less") than \(previousMonth.formatted(.dateTime.month(.wide)))",
-                                  systemImage: delta > 0 ? "arrow.up.right" : "arrow.down.right")
+                    let count = Label("\(purchases) \(purchases == 1 ? "purchase" : "purchases")", systemImage: "creditcard")
+                    let perDay = Label("\(Money.short(total / max(1, dayCount)))/day", systemImage: "calendar")
+                    let delta = total - previousTotal
+                    let comparison: Label<Text, Image>? = previousTotal > 0 && !isCurrent
+                        ? Label("\(Money.short(abs(delta))) \(delta > 0 ? "more" : "less") than \(previousMonth.formatted(.dateTime.month(.wide)))",
+                                systemImage: delta > 0 ? "arrow.up.right" : "arrow.down.right")
+                        : nil
+                    // One line when it fits; the comparison drops to its own line on smaller phones.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 12) { count; perDay; comparison }
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(spacing: 12) { count; perDay }
+                            comparison
                         }
                     }
                     .font(.caption)
